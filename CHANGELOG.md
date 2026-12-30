@@ -12,6 +12,8 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-30
+
 ### Changed
 
 - describe the benefits of version 1.0 and the steps to upgrade from version 0.9 in the README, which is also shown on npm
@@ -119,7 +121,8 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 - render identical charts only once, with the option `useCache`
 
-[unreleased]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/v1.0.0...HEAD
+[unreleased]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/d414596...v1.0.0
 [0.9.2]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/639c884...d414596
 [0.9.1]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/cee333f...639c884
