@@ -12,6 +12,10 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 ## [Unreleased]
 
+### Changed
+
+- describe the benefits of version 1.0 and the steps to upgrade from version 0.9 in the README, which is also shown on npm
+
 ## [1.0.0] - 2026-12-30
 
 ### Added
