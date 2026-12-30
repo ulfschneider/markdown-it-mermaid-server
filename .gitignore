@@ -1,3 +1,5 @@
 node_modules
 mermaid/
 mermaidTmp/
+.DS_Store
+test/preview.html

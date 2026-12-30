@@ -17,8 +17,10 @@ B --> C["Option A"] & D["Option B"]
 and get the chart, wrapped into a `figure` tag:
 
 ```html
-<figure class="mermaid"><svg aria-roledescription="flowchart-v2" role="graphics-document document" viewBox="0 0 410.96875 174" id="mermaid-ttzhcnghnsgr"...></svg></figure>
+<figure class="mermaid"><svg aria-roledescription="flowchart" role="img" viewBox="0 0 605 183" id="mermaid-9j2dbg"...></svg></figure>
 ```
+
+See the [changelog](https://github.com/ulfschneider/markdown-it-mermaid-server/blob/main/CHANGELOG.md) for what is new in each version.
 
 ## Accessibility
 
@@ -37,24 +39,27 @@ B --> C["Option A"] & D["Option B"]
 As result, you get:
 
 ```html
-<figure class="mermaid"><svg aria-label="This is the alt text of the flow chart" aria-roledescription="flowchart-v2" role="graphics-document document" viewBox="0 0 410.96875 174" id="mermaid-ttzhcnghnsgr"...></svg><figcaption>This is the figcaption of the flow chart</figcaption></figure>
+<figure class="mermaid"><svg aria-label="This is the alt text of the flow chart" aria-roledescription="flowchart" role="img" viewBox="0 0 605 183" id="mermaid-pndkrr"...></svg><figcaption>This is the figcaption of the flow chart</figcaption></figure>
 ```
 
-The two properties are identified, interpreted and then removed by the plugin before handing over the chart definition to mermaid for chart generation, otherwise the chart rendering process would throw a syntax error. It does not matter in what line of the chart definition the properties are located. It´s only important that they have to stay in a single line each, and that the beginning of the line starts with either the keyword `figcaption` or `alt`.
+The two properties are identified, interpreted and then removed by the plugin before handing over the chart definition to mermaid for chart generation, otherwise the chart rendering process would throw a syntax error. It does not matter in what line of the chart definition the properties are located. It´s only important that they have to stay in a single line each, and that the beginning of the line starts with either the keyword `figcaption` or `alt`. The `figcaption` can contain HTML.
+
+In sequence diagrams, `alt` is also a Mermaid keyword. `alt … end` blocks are left untouched by the plugin.
 
 ## Install
 
-mermaid-cli-batch has a peer dependency to playwright that you have to install by yourself prior of using the package:
-
 ```sh
-npm i playwright
-npx playwright install chromium
+npm install markdown-it-mermaid-server mermaid
 ```
 
-Then install the package itself:
+The plugin requires Node.js 20 or later and Mermaid 13 or later. No browser is needed to render the charts.
+
+## Update Mermaid
+
+Mermaid is a peer dependency. That means your project decides which version is used, and you can update Mermaid *independent* of markdown-it-mermaid-server:
 
 ```sh
-npm install markdown-it-mermaid-server
+npm install mermaid@latest
 ```
 
 ## Use
@@ -67,8 +72,6 @@ const md = markdownIt()
 
 //default settings
 const markdownItMermaidOptions = {
-  workingFolder: "mermaidTmp",
-  clearWorkingFolder: false,
   throwOnError: false,
   verbose: false,
   useCache: true,
@@ -79,10 +82,30 @@ md.use(markdownItMermaidServer, markdownItMermaidOptions)
 
 ## Options
 
-Use the `workingFolder` exclusively for markdown-it-mermaid-server and not for other content. It also makes sense to have the folder part of your `.gitignore` file to avoid having the generated content being part of your code versioning.
-
-- `workingFolder`: A temporary folder to used to transform the Mermaid diagram definitions into SVG images. The default name of the folder is `mermaidTmp`. **Add the folder to your `.gitignore` file, because it doesn´t require code versioning**.
-- `clearWorkingFolder`: A value of `true` will delete the working folder when initializing the plugin. Default is `false`.
-- `throwOnError`: A value of `true` means errors are not catched and instead thrown. A value of `false` will catch and log errors. Default value is `false`.
+- `throwOnError`: A value of `true` means errors are not caught and instead thrown. A value of `false` will log errors and output the chart definition within a `pre` tag instead of the chart. Default value is `false`.
 - `verbose`: A value of `true` will activate detailed logging. Default is `false`.
-- `useCache`: A value of `true` will activate the internal cache, which will render every chart only once with mermaid-cli and if the same chart (defined by its chart definition) is requested again, will use a cache to to render the inline svg. In local development scenarios this can save a lot of time for repeated builds. Default is `true`.
+- `useCache`: A value of `true` will render charts with an identical chart definition only once. Default is `true`.
+
+## Configure Mermaid
+
+The plugin uses the same Mermaid instance that you get when importing `mermaid` in your project. Configure it before rendering:
+
+```js
+import mermaid from 'mermaid'
+
+mermaid.initialize({ theme: 'forest' })
+```
+
+## Run in a browser
+
+The plugin is made for the server, where your visitors only get the finished SVG. It also runs in a browser, when you use a bundler. This is useful for something like a live preview in an editor. It is not recommended for normal websites, because all diagram types of Mermaid are loaded in advance, which is more than 2 MB of JavaScript.
+
+## Limitations
+
+Mermaid 13 does not render math formulas (`$$…$$`), HTML in labels and the ELK layout without additional Mermaid extensions. Mermaid will use a fallback in those cases, and the plugin logs the warning.
+
+## Upgrade from version 0.9
+
+- Install `mermaid` as shown above. `playwright` is not needed any more by this plugin, and can be removed if you don´t use it for something else.
+- Remove the options `workingFolder` and `clearWorkingFolder`. You can delete the working folder.
+- Mermaid 13 draws charts differently than Mermaid 11. If you have CSS that targets elements inside of the SVG, please check it.

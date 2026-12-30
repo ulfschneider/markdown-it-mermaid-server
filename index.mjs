@@ -1,245 +1,162 @@
-import * as fs from "node:fs";
-import path from "node:path";
-import { execSync } from "node:child_process";
-import { deleteSync } from "del";
-import { customAlphabet } from "nanoid";
 import chalk from "chalk";
-import * as cheerio from "cheerio";
-import pkg from "./package.json" with { type: "json" };
+import mermaid from "mermaid";
 
-const nanoid = customAlphabet("abcdefghijklmnopqrstuvwxyz", 12);
-const chartDefinitions = new Map();
-let transformLogged = false;
+const PLUGIN_NAME = "markdown-it-mermaid-server";
 
-let settings = {
-  workingFolder: "mermaidTmp",
-  clearWorkingFolder: false,
+const DEFAULT_SETTINGS = {
   throwOnError: false,
   useCache: true,
   verbose: false,
 };
 
-function printSettings() {
-  if (settings.verbose) {
-    writeLog(JSON.stringify(settings, null, "  "));
-  }
-}
+// only needed as long as mermaid was run in a browser, in a separate process
+const OBSOLETE_SETTINGS = ["workingFolder", "clearWorkingFolder"];
 
-function writeLog(message) {
-  if (settings.verbose) {
-    console.log(chalk.white.bold(`[${pkg.name}]`), message);
-  }
-}
+// mermaid has no API to list its themes and layouts.
+// Names that are unknown to the installed mermaid version do no harm.
+const THEMES = [
+  "default",
+  "dark",
+  "base",
+  "forest",
+  "neutral",
+  "classic",
+  "classic-dark",
+  "neo",
+  "neo-dark",
+  "redux",
+  "redux-dark",
+  "redux-color",
+  "redux-dark-color",
+];
+const LAYOUTS = ["dagre", "swimlane", "tidy-tree", "cose-bilkent"];
 
-function enforceLog(message) {
-  console.log(chalk.white.bold(`[${pkg.name}]`), message);
-}
+// Crockford´s Base32 has no i, l, o and u, to avoid mix-ups with 1, 0 and v
+const BASE32 = "0123456789abcdefghjkmnpqrstvwxyz";
+const ID_LENGTH = 6;
 
-function makeWorkingFilePath(fileName) {
-  return path.join(settings.workingFolder, fileName);
-}
-
-function makeFolderPath(folderPath) {
-  return path.normalize(folderPath);
-}
-
-/**
- * Initialize the plugin and create non-existing folders
- * @param {Object} options The settings given to the plugin
- */
-function initialize(options) {
-  settings = Object.assign(settings, options);
-  settings.workingFolder = makeFolderPath(settings.workingFolder);
-
-  printSettings();
-
-  if (fs.existsSync(settings.workingFolder) && settings.clearWorkingFolder) {
-    fs.rmSync(settings.workingFolder, { recursive: true, force: true });
-  }
-  if (!fs.existsSync(settings.workingFolder)) {
-    fs.mkdirSync(settings.workingFolder);
-  }
+function log(message) {
+  console.log(chalk.white.bold(`[${PLUGIN_NAME}]`), message);
 }
 
 /**
- * Takes a string, removes surrounding double quotes
- * and escapes remaining double quotes with <code>&quot;</code>
- * @param {String} value The string to strip the double quotes from
- * @returns {String} The stripped string
+ * markdown-it is synchronous, and mermaid can only render synchronously what has
+ * been loaded before. Therefore everything is loaded once, when importing the plugin.
  */
-function removeDoubleQuotes(value) {
-  if (value.charAt(0) == '"' && value.charAt(value - 1) == '"') {
-    return value.substring(1, value.length - 2).replaceAll('"', "&quot;");
-  } else {
-    return value.replaceAll('"', "&quot;");
+async function preloadMermaid() {
+  if (
+    typeof mermaid.renderSync !== "function" ||
+    typeof mermaid.preload !== "function"
+  ) {
+    throw new Error(
+      `${PLUGIN_NAME} requires mermaid version 13 or later. Please run: npm install mermaid@latest`,
+    );
   }
+
+  const types = mermaid.getRegisteredDiagramsMetadata().map(({ id }) => id);
+
+  // Load one by one, because a single failure (some of the registered types are
+  // internal and can´t be loaded) must not prevent the others from being loaded.
+  // Whatever is missing will be reported by mermaid when rendering a chart that needs it.
+  await Promise.allSettled([
+    ...types.map((type) => mermaid.preload({ types: [type] })),
+    ...THEMES.map((theme) => mermaid.preload({ themes: [theme] })),
+    ...LAYOUTS.map((layout) => mermaid.preload({ layouts: [layout] })),
+  ]);
+}
+
+await preloadMermaid();
+
+function removeSurroundingQuotes(value) {
+  return value.length > 1 && value.startsWith('"') && value.endsWith('"')
+    ? value.slice(1, -1)
+    : value;
 }
 
 function removeEmptyLines(value) {
-  return value.replace(/\r/g, "").replace(/\n[\s]*\n/g, "\n");
+  return value.replace(/\r/g, "").replace(/\n\s*\n/g, "\n");
 }
 
 /**
- * Takes a mermaid chart definition, extract meta information that is not
- * part of the mermaid syntax (figcaption and alt) and remove those properties
- * from the chart definition. Then transforms the chart definition into a SVG chart.
- * @param {String} chartDefinition the mermaid chart definition
- * @returns {Object} The extracted and prepared chart chartData
- * @property {String} chartDefinition The chart definition without figcaption and alt
- * @property {String} chart The SVG chart, including an aria-label with the alt text
- * @property {String|undefined} figcaption The extracted figcaption or undefined
- * @property {String|undefined} alt The extracted alt text or undefined
- *
+ * In sequence diagrams, alt is also a mermaid keyword that opens a block, like
+ * loop or opt. Every block is closed by an end. Therefore, if there is an end for
+ * every block, all the alt lines belong to mermaid and none of them is an alt text.
  */
-function parseChartDefinition(chartDefinition) {
-  if (settings.useCache && chartDefinitions.has(chartDefinition)) {
-    return;
+function isAltPartOfMermaidSyntax(source) {
+  if (!/^[ \t]*sequenceDiagram\b/im.test(source)) {
+    return false;
   }
-
-  try {
-    const chartData = {
-      id: nanoid(),
-      chartDefinition: chartDefinition,
-    };
-
-    // extract additional information that is not part of the mermaid syntax
-    // and needs to be removed
-    const figcaptionQuery = /^[ \t]*figcaption[ \t]+(?<figcaption>.*)$/im;
-    const altQuery = /^[ \t]*alt[ \t]+(?<alt>.*)$/im;
-    const figcaptionResult = chartDefinition.match(figcaptionQuery);
-    chartData.chartDefinition = chartDefinition.replace(figcaptionQuery, "");
-    const altResult = chartDefinition.match(altQuery);
-    chartData.chartDefinition = chartData.chartDefinition.replace(altQuery, "");
-
-    if (figcaptionResult) {
-      chartData.figcaption = removeDoubleQuotes(
-        figcaptionResult.groups.figcaption.trim(),
-      );
-    }
-    if (altResult) {
-      chartData.alt = removeDoubleQuotes(altResult.groups.alt.trim());
-    }
-
-    //use the original chart definition as the key
-    chartDefinitions.set(chartDefinition, chartData);
-
-    return chartData;
-  } catch (err) {
-    if (settings.throwOnError) {
-      enforceLog(chalk.red(`Failure parsing ${chartDefinition}`));
-      throw err;
-    } else {
-      enforceLog(chalk.red(`Failure parsing ${chartDefinition} ${err}`));
-    }
-  }
-}
-
-function transform() {
-  execSync(
-    `npx mermaid-cli-batch --input ${makeWorkingFilePath("/*.mmd")}${settings.verbose ? " --verbose" : ""}`,
-    {
-      cwd: "./",
-      encoding: "utf-8",
-      stdio: "inherit",
-    },
-  );
-}
-
-function readTransformResults() {
-  //store the svg files in our chartDefinitions data structure
-  for (const chartData of chartDefinitions.values()) {
-    if (!chartData.svg) {
-      //read the svg
-      chartData.svg = fs
-        .readFileSync(makeWorkingFilePath(`${chartData.id}.svg`))
-        .toString();
-
-      //clean up
-      deleteSync(makeWorkingFilePath(`${chartData.id}.*`));
-
-      const $ = cheerio.load(chartData.svg);
-
-      // put the aria-label into the chart
-      if (chartData.alt) {
-        $("svg").attr("aria-label", chartData.alt);
-      }
-      const width = $("svg").attr("width");
-      const height = $("svg").attr("height");
-      if (width && height && !width.includes("%") && !height.includes("%")) {
-        const widthInt = parseInt(width);
-        const heightInt = parseInt(height);
-        if (widthInt > 0 && heightInt > 0) {
-          const style = $("svg").attr("style");
-          $("svg").attr(
-            "style",
-            `${style ? style + ";" : ""}aspect-ratio:${widthInt}/${heightInt};`,
-          );
-          $("svg").attr("data-aspect-ratio", `${widthInt / heightInt}`);
-          $("svg").removeAttr("width");
-          $("svg").removeAttr("height");
-        }
-      }
-      chartData.svg = $.html();
-    }
-  }
-}
-
-function prepareSVGs() {
-  // when the chartDefinitions are not empty,
-  // mermaid chart definitions have been found during a parse phase
-  // which must not be the the parse phase that belongs to the current render phase
-  // so the chart definitions might come from parsing a different document, but are still cached
-
-  let svgTransformRequired = false;
-  for (const chartData of chartDefinitions.values()) {
-    if (!chartData.svg) {
-      // only if we do not have an svg we have to prepare and run a transformation
-      // if we already have an svg, we will re-use it
-
-      // the written file is a mermaid diagram definition that will be
-      // transformed to svg in a subsequent step
-      fs.writeFileSync(
-        makeWorkingFilePath(`${chartData.id}.mmd`),
-        chartData.chartDefinition,
-      );
-      svgTransformRequired = true;
-    }
-  }
-
-  if (svgTransformRequired) {
-    // there was at least one entry in the chartDefinitions that did not have an svg attached
-    // the transform and the readTransformResults due to improved performance
-    // will operate on all chartDefinitions that didn´t have an svg in one go!
-    transform();
-    readTransformResults();
-  }
+  const blocks =
+    source.match(
+      /^[ \t]*(alt|opt|loop|par|par_over|critical|break|rect|box)\b/gim,
+    ) ?? [];
+  const ends = source.match(/^[ \t]*end[ \t]*;?[ \t]*\r?$/gim) ?? [];
+  return blocks.length <= ends.length;
 }
 
 /**
- * Will take a mermaid chart definition and transform it
- * into a HTML figure tag containing the mermaid chart as an SVG
- * @param {String} chartDefinition The mermaid chart definition
- * @return
- * {String} A HTML figure tag with the SVG chart embedded,
- * or a HTML pre tag with the chart definition in case of a failure
+ * Extract the information that is not part of the mermaid syntax (figcaption and alt)
+ * @param {String} source The content of the fenced code block
+ * @returns {{definition: String, figcaption: String|undefined, alt: String|undefined}}
  */
-function renderChart(chartDefinition) {
-  try {
-    prepareSVGs();
-    const chartData = chartDefinitions.get(chartDefinition);
+function parseSource(source) {
+  let definition = source;
 
-    return removeEmptyLines(
-      `<figure class="mermaid">${chartData.svg}${chartData.figcaption ? `<figcaption>${chartData.figcaption}</figcaption>` : ""}</figure>`,
+  const extract = (keyword) => {
+    let value;
+    definition = definition.replace(
+      new RegExp(`^[ \\t]*${keyword}[ \\t]+(.*)$`, "im"),
+      (_, text) => {
+        value = removeSurroundingQuotes(text.trim());
+        return "";
+      },
     );
-  } catch (err) {
-    if (settings.throwOnError) {
-      enforceLog(chalk.red(`Failure rendering ${chartDefinition}`));
-      throw err;
-    } else {
-      enforceLog(chalk.red(`Failure rendering ${chartDefinition} ${err}`));
-      return removeEmptyLines(`<pre>${chartDefinition}</pre>`);
-    }
+    return value;
+  };
+
+  const figcaption = extract("figcaption");
+  const alt = isAltPartOfMermaidSyntax(definition) ? undefined : extract("alt");
+
+  return { definition, figcaption, alt };
+}
+
+/**
+ * Calculate a short id from the chart definition. The same definition always gets the
+ * same id, to have reproducible builds. The id has to be unique only within a page.
+ */
+function createId(source) {
+  // FNV-1a hash, because node:crypto is not available in browsers
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < source.length; i++) {
+    hash = Math.imul(hash ^ source.charCodeAt(i), 0x01000193);
   }
+  let id = "";
+  for (let i = 0; i < ID_LENGTH; i++) {
+    id += BASE32[(hash >>> (i * 5)) & 31];
+  }
+  return `mermaid-${id}`;
+}
+
+/**
+ * Add the alt text and the aspect ratio to the root element of the SVG
+ */
+function decorateSvg({ svg, width, height }, alt, escapeHtml) {
+  return svg.replace(/^\s*<svg\b[^>]*>/, (root) => {
+    let attributes = "";
+    if (alt) {
+      attributes += ` aria-label="${escapeHtml(alt)}"`;
+    }
+    if (width > 0 && height > 0) {
+      const aspectRatio = `aspect-ratio:${width}/${height};`;
+      attributes += ` data-aspect-ratio="${width / height}"`;
+      if (/\sstyle="/.test(root)) {
+        root = root.replace(/\sstyle="/, (style) => style + aspectRatio);
+      } else {
+        attributes += ` style="${aspectRatio}"`;
+      }
+    }
+    return root.replace("<svg", () => `<svg${attributes}`);
+  });
 }
 
 /**
@@ -248,55 +165,71 @@ function renderChart(chartDefinition) {
  *
  * @param {Object} md The markdown instance
  * @param {Object} options The settings of the plugin, optional
- * @param {String} options.workingFolder The temporary working folder of the plugin, default is mermaidTmp.
- * @param {String} options.clearWorkingFolder A value of true will delete the working folder when initializing the plugin. Default is false.
- * @param {Boolean} options.throwOnError A value of true means errors are not catched and instead thrown.
- *   A value of false will catch and log errors. Default value is false.
+ * @param {Boolean} options.throwOnError A value of true means errors are not caught and instead thrown.
+ *   A value of false will log errors and output the chart definition instead of the chart. Default is false.
  * @param {Boolean} options.verbose When true, logging is detailed. Default is false.
- * @param {Boolean} options.useCache A value of true will activate the internal cache, which will render every chart only once with mermaid-cli and if the same chart (defined by its chart definition) is requested again, will use a cache to to render the inline svg. In local development scenarios this can save a lot of time for repeated builds. Default is true.
+ * @param {Boolean} options.useCache A value of true will render charts with an identical
+ *   definition only once. Default is true.
  */
 export default function MermaidServerPlugin(md, options) {
-  initialize(options);
+  const settings = { ...DEFAULT_SETTINGS, ...options };
+  const { escapeHtml } = md.utils;
+  const cache = new Map();
 
-  const origParseRule = md.block.ruler.__rules__.find(
-    (rule) => rule.name === "fence",
-  ).fn;
+  for (const name of OBSOLETE_SETTINGS) {
+    if (name in settings) {
+      log(chalk.yellow(`The option ${name} is obsolete and can be removed`));
+      delete settings[name];
+    }
+  }
+  if (settings.verbose) {
+    log(JSON.stringify(settings, null, "  "));
+  }
 
-  // to improve transformation performance
-  // we use the parse phase to collect all chart definitions during a single markdown transformation
-  md.block.ruler.at(
-    "fence",
-    function enhancedFence(state, startLine, endLine, silent) {
-      const result = origParseRule(state, startLine, endLine, silent);
-      // Find the last added token (it's our code block)
-      const token = state.tokens[state.tokens.length - 1];
+  function renderFigure(source) {
+    const { definition, figcaption, alt } = parseSource(source);
 
-      if (token?.info?.toLowerCase() == "mermaid") {
-        parseChartDefinition(token.content);
+    const id = createId(source);
+
+    const result = mermaid.renderSync(definition, { id });
+    for (const warning of result.warnings ?? []) {
+      log(chalk.yellow(`${warning.message}\n${source}`));
+    }
+    if (settings.verbose) {
+      log(`Rendered ${result.diagramType} ${id}`);
+    }
+
+    const svg = decorateSvg(result, alt, escapeHtml);
+    return removeEmptyLines(
+      `<figure class="mermaid">${svg}${figcaption ? `<figcaption>${figcaption}</figcaption>` : ""}</figure>`,
+    );
+  }
+
+  function renderChart(source) {
+    if (settings.useCache && cache.has(source)) {
+      return cache.get(source);
+    }
+    try {
+      const figure = renderFigure(source);
+      if (settings.useCache) {
+        cache.set(source, figure);
       }
-      return result;
-    },
-  );
+      return figure;
+    } catch (err) {
+      log(chalk.red(`Failure rendering\n${source}\n${err.message}`));
+      if (settings.throwOnError) {
+        throw err;
+      }
+      return removeEmptyLines(`<pre>${escapeHtml(source)}</pre>`);
+    }
+  }
 
-  // to improve transformation performance
-  // all chart definitions that have been found during the parse phase
-  // will be transformed in one go to svg charts during the render phase
-  // this will be kicked off when the first mermaid diagram has to be rendered
-  // but it will be done for all other mermaid diagrams that will later be rendered
-  // even in this first step
-  // all subsequent renderings of mermaid charts will look for the svgs that have
-  // been rendered before
-  const origRenderRule = md.renderer.rules.fence.bind(md.renderer.rules);
+  const origFenceRule = md.renderer.rules.fence.bind(md.renderer.rules);
   md.renderer.rules.fence = (tokens, idx, options, env, slf) => {
     const token = tokens[idx];
-
-    if (token?.info?.toLowerCase() == "mermaid") {
-      if (!transformLogged) {
-        enforceLog("Transforming charts");
-        transformLogged = true;
-      }
+    if (token.info.trim().toLowerCase() === "mermaid") {
       return renderChart(token.content);
     }
-    return origRenderRule(tokens, idx, options, env, slf);
+    return origFenceRule(tokens, idx, options, env, slf);
   };
 }

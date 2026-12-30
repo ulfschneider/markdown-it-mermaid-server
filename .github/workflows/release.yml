@@ -1,0 +1,46 @@
+# Publishes a version tag to npm and creates its release on GitHub.
+# The tag comes from: npm run release
+#
+# npm knows this file by its name. When you rename it, change the
+# trusted publisher on npmjs.com, too. See RELEASING.md.
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write # to create the release
+  id-token: write # to publish to npm without a password or token
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Get the tag with its notes
+        run: git fetch --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+      - name: Compare the tag with the version of the package
+        run: test "v$(node -p 'require("./package.json").version')" = "$TAG"
+      - run: npm ci
+      - run: npm test
+      - name: Publish to npm
+        # Skipped when the version is there already, to be able to start a failed workflow again
+        run: |
+          if [ -n "$(npm view "markdown-it-mermaid-server@${TAG#v}" version 2>/dev/null)" ]; then
+            echo "${TAG} is on npm already"
+          else
+            npm publish
+          fi
+      - name: Create the release
+        run: |
+          git tag --list --format='%(contents:body)' "$TAG" > "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --verify-tag --title "${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
