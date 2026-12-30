@@ -12,6 +12,8 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-30
+
 ### Added
 
 - allow users to update Mermaid independent of the plugin, with `npm install mermaid@latest`
@@ -112,7 +114,8 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 - render identical charts only once, with the option `useCache`
 
-[unreleased]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/d414596...HEAD
+[unreleased]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/d414596...v1.0.0
 [0.9.2]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/639c884...d414596
 [0.9.1]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/cee333f...639c884
 [0.9.0]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/725e9c3...cee333f
