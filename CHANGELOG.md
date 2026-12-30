@@ -15,6 +15,7 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 ### Changed
 
 - describe the benefits of version 1.0 and the steps to upgrade from version 0.9 in the README, which is also shown on npm
+- explain in the README how to set a theme, or make your own, and how to add Mermaid extensions
 
 ## [1.0.0] - 2026-12-30
 

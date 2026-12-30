@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import markdownIt from "markdown-it";
+import mermaid from "mermaid";
 import plugin from "../index.mjs";
 
 const fence = (source, info = "mermaid") =>
@@ -160,6 +161,20 @@ test("mermaid warnings are logged", (t) => {
   const log = captureLog(t);
   render(fence('flowchart LR\nA["$$x^2$$"]-->B'));
   assert.match(log.join("\n"), /Math/);
+});
+
+test("uses the configuration of mermaid, for all charts or a single one", (t) => {
+  t.after(() => mermaid.initialize({}));
+  const withoutId = (html) => html.replace(/mermaid-\w{6}\b/g, "");
+  const plain = render(fence(CHARTS.flowchart));
+  const single = render(
+    fence(`---\nconfig:\n  theme: forest\n---\n${CHARTS.flowchart}`),
+  );
+  mermaid.initialize({ theme: "forest" });
+  const all = render(fence(CHARTS.flowchart));
+
+  assert.notEqual(all, plain);
+  assert.equal(withoutId(single), withoutId(all));
 });
 
 test("other code blocks stay untouched", () => {

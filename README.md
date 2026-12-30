@@ -54,57 +54,131 @@ In sequence diagrams, `alt` is also a Mermaid keyword. `alt … end` blocks are 
 npm install markdown-it-mermaid-server mermaid
 ```
 
-The plugin requires Node.js 20 or later and Mermaid 13 or later. No browser is needed to render the charts.
-
-## Update Mermaid
-
-Mermaid is a peer dependency. That means your project decides which version is used, and you can update Mermaid *independent* of markdown-it-mermaid-server:
-
-```sh
-npm install mermaid@latest
-```
+This installs two packages: the plugin, and Mermaid, which draws the charts. The plugin requires Node.js 20 or later and Mermaid 13 or later. No browser is needed to render the charts.
 
 ## Use
 
 ```js
-import markdownItMermaidServer from 'markdown-it-mermaid-server'
 import markdownIt from 'markdown-it'
+import markdownItMermaidServer from 'markdown-it-mermaid-server'
 
 const md = markdownIt()
+md.use(markdownItMermaidServer)
 
-//default settings
-const markdownItMermaidOptions = {
-  throwOnError: false,
-  verbose: false,
-  useCache: true,
-};
-
-md.use(markdownItMermaidServer, markdownItMermaidOptions)
+const html = md.render(markdown)
 ```
 
+That´s all. Mermaid does not show up in your code, because the plugin itself contains the line `import mermaid from 'mermaid'`. Node.js then looks for Mermaid in the `node_modules` folder of your project, and finds the version you have installed.
+
+To change the colors or the font of the charts, [set a theme](#set-a-theme).
+
 ## Options
+
+The options of the plugin are optional. These are the default values:
+
+```js
+md.use(markdownItMermaidServer, {
+  throwOnError: false,
+  verbose: false,
+  useCache: true
+})
+```
 
 - `throwOnError`: A value of `true` means errors are not caught and instead thrown. A value of `false` will log errors and output the chart definition within a `pre` tag instead of the chart. Default value is `false`.
 - `verbose`: A value of `true` will activate detailed logging. Default is `false`.
 - `useCache`: A value of `true` will render charts with an identical chart definition only once. Default is `true`.
 
-## Configure Mermaid
+These options are for the plugin only. A theme is a setting of Mermaid, see [set a theme](#set-a-theme).
 
-The plugin uses the same Mermaid instance that you get when importing `mermaid` in your project. Configure it before rendering:
+## Set a theme
+
+Without a theme, you get the default look of Mermaid. A theme is a setting of Mermaid, not of the plugin. Therefore you import `mermaid` in your own code, too, and call `mermaid.initialize()` once, before the first chart is rendered.
+
+The theme has to be set before `md.render()`, because that is when the charts are drawn. It does not matter whether it is before or after `md.use()`, which only registers the plugin. The easiest way is to set the theme right after the imports, like in the examples below. If you set it later, charts that are rendered already keep their look.
+
+### Use a theme of Mermaid
+
+Choose one of the themes, for example `default`, `neutral`, `dark`, `forest` or `base`:
 
 ```js
+import markdownIt from 'markdown-it'
+import markdownItMermaidServer from 'markdown-it-mermaid-server'
 import mermaid from 'mermaid'
 
 mermaid.initialize({ theme: 'forest' })
+
+const md = markdownIt()
+md.use(markdownItMermaidServer)
+```
+
+You don´t have to hand over anything to the plugin. Node.js loads a package only once and shares it, so your import and the import of the plugin get the same Mermaid.
+
+### Make your own theme
+
+Start with the theme `base`, and set your own colors and font with `themeVariables`:
+
+```js
+import markdownIt from 'markdown-it'
+import markdownItMermaidServer from 'markdown-it-mermaid-server'
+import mermaid from 'mermaid'
+
+mermaid.initialize({
+  theme: 'base',
+  themeVariables: {
+    primaryColor: '#fff3c4', // background of the shapes
+    primaryBorderColor: '#b45309',
+    primaryTextColor: '#451a03',
+    lineColor: '#78716c',
+    fontFamily: 'Verdana, sans-serif'
+  }
+})
+
+const md = markdownIt()
+md.use(markdownItMermaidServer)
+```
+
+The Mermaid documentation lists [all theme variables](https://mermaid.js.org/config/theming.html).
+
+### Set a theme for a single chart
+
+Put the theme at the beginning of the chart definition. No JavaScript is needed, and `themeVariables` work here as well:
+
+~~~markdown
+```mermaid
+---
+config:
+  theme: forest
+---
+flowchart LR
+A(["Start"]) --> B{"Decision"}
+```
+~~~
+
+## Update Mermaid
+
+Your project decides which version of Mermaid is used. To get new chart types and bug fixes, update Mermaid whenever you like. You don´t have to wait for a new version of the plugin:
+
+```sh
+npm install mermaid@latest
 ```
 
 ## Run in a browser
 
 The plugin is made for the server, where your visitors only get the finished SVG. It also runs in a browser, when you use a bundler. This is useful for something like a live preview in an editor. It is not recommended for normal websites, because all diagram types of Mermaid are loaded in advance, which is more than 2 MB of JavaScript.
 
-## Limitations
+## Math, HTML labels and ELK
 
-Mermaid 13 does not render math formulas (`$$…$$`), HTML in labels and the ELK layout without additional Mermaid extensions. Mermaid will use a fallback in those cases, and the plugin logs the warning.
+Mermaid 13 needs additional Mermaid extensions for math formulas (`$$…$$`), HTML in labels and the ELK layout. Without the extension, Mermaid draws a simpler chart, and the plugin logs a warning.
+
+Extensions are added to Mermaid, not to the plugin. They have to be loaded before the first chart is rendered. For example, to use the ELK layout, run `npm install @mermaid-js/layout-elk` and add:
+
+```js
+import elkLayouts from '@mermaid-js/layout-elk'
+import mermaid from 'mermaid'
+
+mermaid.registerLayoutLoaders(elkLayouts)
+await mermaid.preload({ layouts: ['elk'] })
+```
 
 ## Upgrade from version 0.9
 
