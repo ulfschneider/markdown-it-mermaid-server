@@ -2,6 +2,8 @@
 
 A [markdown-it](https://github.com/markdown-it/markdown-it) plugin to transform textual [Mermaid](https://mermaid.js.org) diagram definitions into SVG images.
 
+> **New in version 1.0:** Your build gets a lot simpler, and rendering is much faster. Charts are rendered directly with Mermaid 13, without a browser. You don´t have to install Playwright and download Chromium any more, and you can update Mermaid yourself. See how to [upgrade from version 0.9](#upgrade-from-version-09).
+
 markdown-it-mermaid-server runs on the server as part of the markdown-it transformation. The produced SVG images will be referenced in the Markdown-rendered HTML documents without the need of any Mermaid code running on the browser client. The plugin is perfectly suited for the build process of Static Site Generators (SSG), like for example [11ty](https://www.11ty.dev).
 
 In your Markdown, describe the Mermaid chart within a fenced codeblock, introduced with the `mermaid` keyword:
@@ -106,6 +108,27 @@ Mermaid 13 does not render math formulas (`$$…$$`), HTML in labels and the ELK
 
 ## Upgrade from version 0.9
 
-- Install `mermaid` as shown above. `playwright` is not needed any more by this plugin, and can be removed if you don´t use it for something else.
-- Remove the options `workingFolder` and `clearWorkingFolder`. You can delete the working folder.
-- Mermaid 13 draws charts differently than Mermaid 11. If you have CSS that targets elements inside of the SVG, please check it.
+1. Install the new version together with Mermaid:
+
+   ```sh
+   npm install markdown-it-mermaid-server@latest mermaid@latest
+   ```
+
+2. Remove Playwright, if you don´t use it for something else. Also remove `npx playwright install chromium` from your build scripts:
+
+   ```sh
+   npm uninstall playwright
+   ```
+
+3. Remove the options `workingFolder` and `clearWorkingFolder`:
+
+   ```diff
+    md.use(markdownItMermaidServer, {
+   -  workingFolder: "mermaidTmp",
+   -  clearWorkingFolder: true,
+      throwOnError: true
+    })
+   ```
+
+4. Delete the working folder, and remove it from your `.gitignore` file and from the ignored files of your Static Site Generator.
+5. Check how your charts look. Mermaid 13 draws them differently than Mermaid 11, with other colors and sizes. CSS that targets elements inside of the SVG may need changes.
