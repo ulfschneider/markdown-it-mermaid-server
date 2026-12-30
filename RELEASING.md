@@ -74,6 +74,8 @@ The tag starts the [release workflow](.github/workflows/release.yml) on GitHub. 
 
 **The push fails.** The version is committed and tagged, but only on your computer. The message has the git command to push it again.
 
+**The workflow does not start.** Look for a problem with _Actions_ on the [status page of GitHub](https://www.githubstatus.com), and wait until it is solved. If there is still no run, start it by hand: open the [release workflow](https://github.com/ulfschneider/markdown-it-mermaid-server/actions/workflows/release.yml), click on _Run workflow_, keep the branch `main`, and enter the tag, like `v1.4.0`.
+
 **The workflow fails on GitHub.** Look at the error on the [Actions page](https://github.com/ulfschneider/markdown-it-mermaid-server/actions). If it was a temporary problem, or the setting on npmjs.com was wrong, start the workflow again there. It does not publish to npm twice.
 
 **The workflow itself, or a test, has a mistake.** Starting it again does not help, because it uses the files of the tag. As long as the version is not on npm, correct the mistake and commit. Then remove the tag and publish the version again, here for version 1.4.0:

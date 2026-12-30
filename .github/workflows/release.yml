@@ -1,6 +1,9 @@
 # Publishes a version tag to npm and creates its release on GitHub.
 # The tag comes from: npm run release
 #
+# It can also be started with the button "Run workflow" on the Actions page,
+# for a tag that is on GitHub already. What is done for the tag already is skipped.
+#
 # npm knows this file by its name. When you rename it, change the
 # trusted publisher on npmjs.com, too. See RELEASING.md.
 name: Release
@@ -8,6 +11,15 @@ name: Release
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The version tag to publish, like v1.0.0
+        required: true
+
+# never run twice at the same time for a tag
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: write # to create the release
@@ -17,10 +29,12 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
@@ -42,5 +56,9 @@ jobs:
           fi
       - name: Create the release
         run: |
-          git tag --list --format='%(contents:body)' "$TAG" > "$RUNNER_TEMP/notes.md"
-          gh release create "$TAG" --verify-tag --title "${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "The release ${TAG} exists already"
+          else
+            git tag --list --format='%(contents:body)' "$TAG" > "$RUNNER_TEMP/notes.md"
+            gh release create "$TAG" --verify-tag --title "${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
