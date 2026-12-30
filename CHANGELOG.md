@@ -12,6 +12,10 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 ## [Unreleased]
 
+### Changed
+
+- describe the simpler builds in the README without technical details
+
 ## [1.0.1] - 2026-12-30
 
 ### Changed
