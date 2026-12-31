@@ -11,7 +11,7 @@ const source =
 const output = fileURLToPath(new URL("preview.html", import.meta.url));
 
 const content = markdownIt({ html: true })
-  .use(markdownItMermaid)
+  .use(markdownItMermaid, { downloadPng: true })
   .render(fs.readFileSync(source, "utf8"));
 
 fs.writeFileSync(
@@ -27,6 +27,7 @@ fs.writeFileSync(
   figcaption { color: #555; }
   pre { padding: 1rem; background: #f3f3f3; overflow: auto; }
 </style>
+<script src="../download.js" defer></script>
 ${content}
 </html>
 `,

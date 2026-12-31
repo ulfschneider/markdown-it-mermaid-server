@@ -80,15 +80,84 @@ The options of the plugin are optional. These are the default values:
 md.use(markdownItMermaidServer, {
   throwOnError: false,
   verbose: false,
-  useCache: true
+  useCache: true,
+  downloadPng: false
 })
 ```
 
 - `throwOnError`: A value of `true` means errors are not caught and instead thrown. A value of `false` will log errors and output the chart definition within a `pre` tag instead of the chart. Default value is `false`.
 - `verbose`: A value of `true` will activate detailed logging. Default is `false`.
 - `useCache`: A value of `true` will render charts with an identical chart definition only once. Default is `true`.
+- `downloadPng`: A value of `true` will add a button to every chart, to download it as PNG. Your pages have to load a script for this, see [offer charts as PNG](#offer-charts-as-png). Default is `false`.
 
 These options are for the plugin only. A theme is a setting of Mermaid, see [set a theme](#set-a-theme).
+
+## Offer charts as PNG
+
+Visitors can download the charts as PNG images. The button shows a download icon and the text `PNG`, which needs no translation. The image is created in the browser of the visitor when the button is clicked. Two steps are needed:
+
+1. Switch on the buttons:
+
+   ```js
+   md.use(markdownItMermaidServer, { downloadPng: true })
+   ```
+
+2. Load the script `download.js`, which is part of this package, in your pages. Copy it to your website, for example with 11ty:
+
+   ```js
+   eleventyConfig.addPassthroughCopy({
+     'node_modules/markdown-it-mermaid-server/download.js': 'js/mermaid-download.js'
+   })
+   ```
+
+   and add it to your page template:
+
+   ```html
+   <script src="/js/mermaid-download.js" defer></script>
+   ```
+
+   If you use a bundler, write `import 'markdown-it-mermaid-server/download.js'` in your browser code instead.
+
+The buttons are hidden until the script runs. If you don´t see them, check that the script is loaded.
+
+### The image
+
+- The background is transparent, and the colors are made for a white background, also when your website is shown in dark mode. The image has the colors of the Mermaid theme. Colors you change with the CSS of your website, like `--mermaid-mainBkg`, are not part of it. To have your own colors in the image, [make your own theme](#make-your-own-theme).
+- The exception are charts that are rendered with a dark theme, like `dark`. They keep its colors in the image, which are hard to see on white. To support dark mode, use the theme `auto` or the CSS of your website instead.
+- It has twice the size of the chart, to be sharp. Very large charts are scaled down to what browsers can handle.
+- Web fonts are replaced by a font that is installed on the device of the visitor.
+- The file name is the id of the chart, like `mermaid-9j2dbg.png`.
+
+### Style the button
+
+The button is placed between the chart and the `figcaption`, and has no styles:
+
+```html
+<div class="mermaid-download"><button type="button"><svg ...></svg> PNG</button></div>
+```
+
+For example, to place it to the right of the chart:
+
+```css
+figure.mermaid:has(.mermaid-download:not([hidden])) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1rem;
+}
+figure.mermaid figcaption {
+  grid-column: 1 / -1;
+}
+```
+
+If you set `display` for `.mermaid-download` itself, use the selector `.mermaid-download:not([hidden])`. Otherwise the button is visible even when the script is not loaded.
+
+### Content Security Policy
+
+If your website has a Content Security Policy, it has to allow the script and images from `data:` addresses, because the script loads the chart as an image:
+
+```
+script-src 'self'; img-src 'self' data:
+```
 
 ## Set a theme
 

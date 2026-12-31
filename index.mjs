@@ -4,6 +4,7 @@ import mermaid from "mermaid";
 const PLUGIN_NAME = "markdown-it-mermaid-server";
 
 const DEFAULT_SETTINGS = {
+  downloadPng: false,
   throwOnError: false,
   useCache: true,
   verbose: false,
@@ -34,6 +35,13 @@ const LAYOUTS = ["dagre", "swimlane", "tidy-tree", "cose-bilkent"];
 // Crockford´s Base32 has no i, l, o and u, to avoid mix-ups with 1, 0 and v
 const BASE32 = "0123456789abcdefghjkmnpqrstvwxyz";
 const ID_LENGTH = 6;
+
+// Hidden, because it does nothing without download.js, which makes it visible.
+// The label is a file type and not a word, to be understood in every language.
+const DOWNLOAD_BUTTON =
+  '<div class="mermaid-download" hidden><button type="button">' +
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+  '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg> PNG</button></div>';
 
 function log(message) {
   console.log(chalk.white.bold(`[${PLUGIN_NAME}]`), message);
@@ -170,6 +178,8 @@ function decorateSvg({ svg, width, height }, alt, escapeHtml) {
  * @param {Boolean} options.verbose When true, logging is detailed. Default is false.
  * @param {Boolean} options.useCache A value of true will render charts with an identical
  *   definition only once. Default is true.
+ * @param {Boolean} options.downloadPng A value of true will add a button to every chart, to download
+ *   it as PNG. The page has to load download.js for this. Default is false.
  */
 export default function MermaidServerPlugin(md, options) {
   const settings = { ...DEFAULT_SETTINGS, ...options };
@@ -200,8 +210,9 @@ export default function MermaidServerPlugin(md, options) {
     }
 
     const svg = decorateSvg(result, alt, escapeHtml);
+    const button = settings.downloadPng ? DOWNLOAD_BUTTON : "";
     return removeEmptyLines(
-      `<figure class="mermaid">${svg}${figcaption ? `<figcaption>${figcaption}</figcaption>` : ""}</figure>`,
+      `<figure class="mermaid">${svg}${button}${figcaption ? `<figcaption>${figcaption}</figcaption>` : ""}</figure>`,
     );
   }
 

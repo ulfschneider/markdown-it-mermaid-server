@@ -12,6 +12,10 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 ## [Unreleased]
 
+### Added
+
+- offer every chart as a PNG download with the option `downloadPng`. It is switched off by default, and needs the script `download.js` in your pages
+
 ## [1.0.2] - 2026-12-31
 
 ### Changed

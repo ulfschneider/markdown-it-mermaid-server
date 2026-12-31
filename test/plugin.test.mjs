@@ -111,6 +111,31 @@ test("alt text in sequence diagrams", () => {
   assert.match(withBlock, /is sick/);
 });
 
+test("downloadPng adds a hidden button between the chart and the figcaption", () => {
+  const html = render(
+    fence(`${CHARTS.flowchart}\nfigcaption the caption`),
+    { downloadPng: true },
+  );
+  assert.match(
+    html,
+    /<\/svg><div class="mermaid-download" hidden><button type="button"><svg [^>]*aria-hidden="true"[^]*<\/svg> PNG<\/button><\/div><figcaption>the caption<\/figcaption><\/figure>$/,
+  );
+  assert.equal(count(html, "<button"), 1);
+});
+
+test("without downloadPng there is no button", () => {
+  const markdown = fence(CHARTS.flowchart);
+  assert.doesNotMatch(render(markdown), /button|mermaid-download/);
+  assert.equal(render(markdown, { downloadPng: false }), render(markdown));
+});
+
+test("a broken chart has no download button", (t) => {
+  captureLog(t);
+  const html = render(fence("flowchart LR\nA[[[broken"), { downloadPng: true });
+  assert.match(html, /<pre>/);
+  assert.doesNotMatch(html, /<button/);
+});
+
 test("ids are reproducible and different per chart", () => {
   const id = (source) => render(fence(source)).match(/ id="(mermaid-\w+)"/)[1];
   assert.equal(id(CHARTS.pie), id(CHARTS.pie));
