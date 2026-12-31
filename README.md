@@ -2,7 +2,7 @@
 
 A [markdown-it](https://github.com/markdown-it/markdown-it) plugin to transform textual [Mermaid](https://mermaid.js.org) diagram definitions into SVG images.
 
-> **New in version 1.0:** Your build gets a lot simpler, and rendering is much faster. Charts are rendered directly with Mermaid 13, without a browser. You don´t have to install Playwright and download Chromium any more, and you can update Mermaid yourself. See how to [upgrade from version 0.9](#upgrade-from-version-09).
+> **New in version 1.0 (December 2026):** Your build gets a lot simpler, and rendering is much faster. Charts are rendered directly with Mermaid 13, without a browser. You don´t have to install Playwright and download Chromium any more, and you can update Mermaid yourself. See how to [upgrade from version 0.9](#upgrade-from-version-09).
 
 markdown-it-mermaid-server runs on the server as part of the markdown-it transformation. The produced SVG images will be referenced in the Markdown-rendered HTML documents without the need of any Mermaid code running on the browser client. The plugin is perfectly suited for the build process of Static Site Generators (SSG), like for example [11ty](https://www.11ty.dev).
 

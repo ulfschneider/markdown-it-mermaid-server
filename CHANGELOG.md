@@ -12,6 +12,10 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 ## [Unreleased]
 
+### Changed
+
+- add the date of version 1.0 to the README, which is also shown on npm
+
 ## [1.0.1] - 2026-12-30
 
 ### Changed
