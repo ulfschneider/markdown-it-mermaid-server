@@ -78,7 +78,8 @@
   }
 
   /**
-   * Lowercase, with single dashes instead of spaces and punctuation.
+   * Lowercase, with single underscores instead of spaces and punctuation,
+   * because a double click selects a name with underscores as a whole.
    * Letters of all languages are kept.
    */
   function toFileName(text) {
@@ -86,9 +87,9 @@
       .normalize("NFC")
       .toLowerCase()
       .replace(/['´`’]/g, "")
-      .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
-      .replace(/^-/, "");
-    return [...name].slice(0, MAX_NAME_LENGTH).join("").replace(/-$/, "");
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, "_")
+      .replace(/^_/, "");
+    return [...name].slice(0, MAX_NAME_LENGTH).join("").replace(/_$/, "");
   }
 
   /**

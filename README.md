@@ -126,7 +126,7 @@ The buttons are hidden until the script runs. If you don´t see them, check that
 - The exception are charts that are rendered with a dark theme, like `dark`. They keep its colors in the image, which are hard to see on white. To support dark mode, use the theme `auto` or the CSS of your website instead.
 - It has twice the size of the chart, to be sharp. Very large charts are scaled down to what browsers can handle.
 - Web fonts are replaced by a font that is installed on the device of the visitor.
-- The file name is made from the `figcaption`, like `this-is-the-figcaption-of-the-flow-chart.png`. Without a `figcaption` it is made from the title of the page, and without a title from the id of the chart.
+- The file name is made from the `figcaption`, like `this_is_the_figcaption_of_the_flow_chart.png`. Without a `figcaption` it is made from the title of the page, and without a title from the id of the chart.
 
 ### Style the button
 
