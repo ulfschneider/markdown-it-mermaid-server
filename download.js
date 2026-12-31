@@ -14,6 +14,8 @@
   const MAX_PIXELS = 4096 * 4096;
   const MAX_SIDE = 16384;
 
+  const MAX_NAME_LENGTH = 80;
+
   /**
    * The PNG is made for a white background, also when the page is shown in dark mode.
    * The copy is separated from the page, and therefore has the colors of the Mermaid theme,
@@ -75,6 +77,32 @@
     });
   }
 
+  /**
+   * Lowercase, with single dashes instead of spaces and punctuation.
+   * Letters of all languages are kept.
+   */
+  function toFileName(text) {
+    const name = text
+      .normalize("NFC")
+      .toLowerCase()
+      .replace(/['´`’]/g, "")
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, "-")
+      .replace(/^-/, "");
+    return [...name].slice(0, MAX_NAME_LENGTH).join("").replace(/-$/, "");
+  }
+
+  /**
+   * Visitors know the caption and the title of the page, but not the id
+   */
+  function createName(figure, chart) {
+    const caption = figure.querySelector("figcaption")?.textContent ?? "";
+    return (
+      toFileName(caption) ||
+      toFileName(document.title) ||
+      chart.id.replace(/^mermaid-/, "")
+    );
+  }
+
   function save(blob, name) {
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
@@ -98,9 +126,10 @@
       return;
     }
     // the chart is the first SVG of the figure, the second one is the icon of the button
-    const chart = button.closest("figure").querySelector("svg");
+    const figure = button.closest("figure");
+    const chart = figure.querySelector("svg");
     try {
-      save(await createPng(chart), `${chart.id}.png`);
+      save(await createPng(chart), `${createName(figure, chart)}.png`);
     } catch (err) {
       console.error("[markdown-it-mermaid-server]", err);
     }
