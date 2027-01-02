@@ -12,6 +12,8 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 ## [Unreleased]
 
+## [1.1.1] - 2027-01-02
+
 ### Fixed
 
 - make the name of the plugin in messages readable in terminals with a light background
@@ -137,7 +139,8 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 - render identical charts only once, with the option `useCache`
 
-[unreleased]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/v1.1.0...HEAD
+[unreleased]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/ulfschneider/markdown-it-mermaid-server/compare/v1.0.0...v1.0.1
