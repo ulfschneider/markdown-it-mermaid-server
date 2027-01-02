@@ -12,6 +12,10 @@ Versions before 0.7.0, and version 0.7.1, which only changed the documentation, 
 
 ## [Unreleased]
 
+### Fixed
+
+- make the name of the plugin in messages readable in terminals with a light background
+
 ## [1.1.0] - 2026-12-31
 
 ### Added

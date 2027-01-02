@@ -44,7 +44,7 @@ const DOWNLOAD_BUTTON =
   '<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg> PNG</button></div>';
 
 function log(message) {
-  console.log(chalk.white.bold(`[${PLUGIN_NAME}]`), message);
+  console.log(chalk.bold(`[${PLUGIN_NAME}]`), message);
 }
 
 /**
